@@ -23,7 +23,7 @@
 - Tuning knobs: `PH` phase ranges + camera `setViewOffset` in `lib/scene/scene.ts`. Prototype kept in `prototypes/`.
 
 ## Next
-- **Live (2026-12-16)**: https://microlab-hackathon.vercel.app (project danu334s-projects/microlab-hackathon, fra1, `vercel.json`). Neon free `microlab-db` (fra1) via Marketplace; `CAPACITY=25` prod+preview. Deploy = `vercel deploy` (preview) / `--prod`. No git remote yet. `.env.local` has DATABASE_URL commented out so local dev stays on PGlite. Delete `legacy/` once signed off.
+- **Live (2026-12-16)**: https://microlab-hackathon.vercel.app (project danu334s-projects/microlab-hackathon, fra1, `vercel.json`). Neon free `microlab-db` (fra1) via Marketplace; `CAPACITY=25` prod+preview. Deploy = `vercel deploy` (preview) / `--prod` (not git-linked; push does not deploy). GitHub (public): https://github.com/Danu334/microlab-hackathon. `.env.local` has DATABASE_URL commented out so local dev stays on PGlite. Delete `legacy/` once signed off.
 - **Next session: copy/text pass** (design declared done 2026-12-14). Strings live in `public/i18n.js` (RO/EN/RU); keep all 3 languages in sync.
 - Ask professor: selection test + cap of 50 were not mentioned in the meeting; keep them? Is '37 / teams of 3' final?
 - Cap = 25 participants (decided 2026-12-16). Open: registration also stops at 25, so the selection test has nobody extra to filter — allow more registrations than seats?
