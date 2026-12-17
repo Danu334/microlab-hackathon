@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Micro Lab IoT Hackathon — Tekwill, Chișinău</title>
+<meta name="description" content="Hackathon IoT pentru studenții UTM: ESP32, senzori și MQTT. Maximum 50 de participanți, 2 mentori.">
+<meta name="theme-color" content="#141414">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="scene.js"></script>
+<script type="module" src="app.js"></script>
+<script type="module" src="reveal.js"></script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="hex" viewBox="0 0 48 48"><path d="M24 3l18 10.5v21L24 45 6 34.5v-21z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
+  </defs>
+</svg>
+<a class="skip" href="#main" data-i18n="nav.about">Despre</a>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="#top" aria-label="micro lab"><img src="assets/logo.svg" alt="micro lab" width="150" height="28"></a>
+    <nav id="nav" aria-label="Main">
+      <a href="#program" data-i18n="nav.program">Program</a>
+      <a href="#about" data-i18n="nav.about">Despre</a>
+      <a href="#mentors" data-i18n="nav.mentors">Mentori</a>
+      <a href="#faq" data-i18n="nav.faq">FAQ</a>
+    </nav>
+    <div class="tools">
+      <div class="langs" role="group" data-i18n-aria="lang.label" aria-label="Limba">
+        <button type="button" data-lang="ro">RO</button><button type="button" data-lang="en">EN</button><button type="button" data-lang="ru">RU</button>
+      </div>
+      <a class="btn btn-sm" href="#register" data-i18n="nav.register">Înscrie-te</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+<div id="stage3d" aria-hidden="true"><canvas></canvas><div class="labels"></div></div>
+<section class="hero" id="top">
+  <svg class="traces" viewBox="0 0 1200 600" preserveAspectRatio="xMaxYMid slice" aria-hidden="true" focusable="false">
+    <g fill="none" stroke="#2c2c2c" stroke-width="1.5">
+      <path d="M1200 90H980l-40 40H760"/><path d="M1200 190H1040l-60 60H820V330"/><path d="M1200 420H900l-50-50H700"/><path d="M1200 520H1010l-40 40H640"/><path d="M880 0v60l40 40h120"/>
+    </g>
+    <g fill="none" stroke="#E8473F" stroke-width="1.5" opacity=".75"><path d="M1200 300H1090l-50 50H930"/><path d="M1130 0v110l-40 40"/></g>
+    <g fill="#141414" stroke="#444" stroke-width="1.5"><circle cx="760" cy="130" r="5"/><circle cx="820" cy="330" r="5"/><circle cx="700" cy="370" r="5"/><circle cx="640" cy="560" r="5"/><circle cx="1040" cy="100" r="5"/></g>
+    <g fill="#141414" stroke="#E8473F" stroke-width="1.5"><circle cx="930" cy="350" r="5"/><circle cx="1090" cy="150" r="5"/></g>
+    <g fill="none" stroke="#fff" stroke-width="1.5" opacity=".55" stroke-linecap="round" stroke-linejoin="round" transform="translate(930 190)">
+      <use href="#hex" width="96" height="96" x="0" y="0"/>
+      <path d="M26 40a30 30 0 0144 0M33 47a20 20 0 0130 0M40 54a10 10 0 0116 0"/><circle cx="48" cy="62" r="1.5" fill="#fff"/>
+    </g>
+  </svg>
+  <div class="wrap hero-in">
+    <p class="kicker mono" data-i18n="hero.kicker">Micro Lab · Tekwill</p>
+    <h1 data-i18n="hero.title">Micro Lab IoT Hackathon</h1>
+    <p class="lead" data-i18n="hero.sub">Studenții UTM construiesc dispozitive conectate cu ESP32, senzori și MQTT.</p>
+    <dl class="facts">
+      <div><dt data-i18n="hero.date">Data</dt><dd id="cfg-date" data-i18n="hero.dateVal">Data va fi anunțată</dd></div>
+      <div><dt data-i18n="hero.place">Locul</dt><dd id="cfg-place" data-i18n="hero.placeVal">Tekwill, Chișinău</dd></div>
+      <div id="seats" hidden><dt data-i18n="hero.seats">locuri libere</dt><dd class="mono"><span id="seats-n"></span></dd></div>
+    </dl>
+    <div class="cta">
+      <a class="btn" href="#register" data-i18n="hero.cta">Înscrie-te acum</a>
+    </div>
+    <p class="tags mono" aria-hidden="true">#INOVEAZĂ #CREEAZĂ #INSPIRĂ</p>
+  </div>
+</section>
+
+<section id="board">
+  <div class="board-in wrap">
+    <div class="board-txt">
+      <p class="kicker mono" data-i18n="board.kicker"></p>
+      <h2 data-i18n="board.h"></h2>
+      <p class="intro" data-i18n="board.p"></p>
+      <ul class="parts">
+        <li><b class="mono">ESP32-WROOM</b> <span data-i18n="board.l1"></span></li>
+        <li><b class="mono">Shield</b> <span data-i18n="board.l2"></span></li>
+        <li><b class="mono">GPIO</b> <span data-i18n="board.l3"></span></li>
+        <li><b class="mono">USB-C</b> <span data-i18n="board.l4"></span></li>
+        <li><b class="mono">BOOT/EN</b> <span data-i18n="board.l5"></span></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="program"><div class="wrap">
+  <h2 data-i18n="prog.h">Program</h2>
+  <ol class="timeline">
+    <li><span class="dot"></span><h3 data-i18n="prog.s1"></h3><p data-i18n="prog.s1d"></p><span class="mono small tba" data-i18n="prog.tba"></span></li>
+    <li><span class="dot"></span><h3 data-i18n="prog.s2"></h3><p data-i18n="prog.s2d"></p><span class="mono small tba" data-i18n="prog.tba"></span></li>
+    <li><span class="dot"></span><h3 data-i18n="prog.s3"></h3><p data-i18n="prog.s3d"></p><span class="mono small tba" data-i18n="prog.tba"></span></li>
+    <li><span class="dot"></span><h3 data-i18n="prog.s4"></h3><p data-i18n="prog.s4d"></p><span class="mono small tba" data-i18n="prog.tba"></span></li>
+    <li><span class="dot"></span><h3 data-i18n="prog.s5"></h3><p data-i18n="prog.s5d"></p><span class="mono small tba" data-i18n="prog.tba"></span></li>
+  </ol>
+</div></section>
+
+<section id="about"><div class="wrap">
+  <h2 data-i18n="about.h">Despre hackathon</h2>
+  <p class="intro" data-i18n="about.p"></p>
+  <div class="grid3">
+    <article class="card"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><use href="#hex"/><path d="M15 21l9-7 9 7v11H15z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <h3 data-i18n="about.who.h"></h3><p data-i18n="about.who.p"></p></article>
+    <article class="card"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><use href="#hex"/><rect x="16" y="16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M20 12v4M24 12v4M28 12v4M20 32v4M24 32v4M28 32v4M12 20h4M12 24h4M12 28h4M32 20h4M32 24h4M32 28h4" stroke="currentColor" stroke-width="1.5"/></svg>
+      <h3 data-i18n="about.get.h"></h3>
+      <ul><li data-i18n="about.get1"></li><li data-i18n="about.get2"></li><li data-i18n="about.get3"></li></ul></article>
+    <article class="card"><svg class="ico" viewBox="0 0 48 48" aria-hidden="true"><use href="#hex"/><path d="M17 31a5 5 0 010-10 7 7 0 0113-2 6 6 0 011 12z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+      <h3>MQTT · ESP32 · Wokwi</h3><p class="mono small">esp32/&lt;topic&gt;/temp → broker</p></article>
+  </div>
+</div></section>
+
+<section id="mentors"><div class="wrap">
+  <h2 data-i18n="men.h">Mentori</h2>
+  <div class="grid2">
+    <!-- Edit mentor name/initials here -->
+    <article class="card mentor"><div class="avatar mono" aria-hidden="true">M1</div><div><h3 data-i18n="men.name" data-n="1"></h3><p data-i18n="men.role"></p></div></article>
+    <article class="card mentor"><div class="avatar mono" aria-hidden="true">M2</div><div><h3 data-i18n="men.name" data-n="2"></h3><p data-i18n="men.role"></p></div></article>
+  </div>
+</div></section>
+
+<section id="faq"><div class="wrap narrow">
+  <h2 data-i18n="faq.h">FAQ</h2>
+  <details><summary data-i18n="faq.q1"></summary><p data-i18n="faq.a1"></p></details>
+  <details><summary data-i18n="faq.q2"></summary><p data-i18n="faq.a2"></p></details>
+  <details><summary data-i18n="faq.q3"></summary><p data-i18n="faq.a3"></p></details>
+  <details><summary data-i18n="faq.q4"></summary><p data-i18n="faq.a4"></p></details>
+  <details><summary data-i18n="faq.q5"></summary><p data-i18n="faq.a5"></p></details>
+</div></section>
+
+<section id="register"><div class="wrap narrow">
+  <h2 data-i18n="reg.h">Înscriere</h2>
+  <div id="reg-box">
+  <p class="intro" data-i18n="reg.intro"></p>
+  <form id="form" novalidate>
+    <div class="field"><label for="fullName" data-i18n="f.fullName"></label><input id="fullName" name="fullName" autocomplete="name" required></div>
+    <div class="field"><label for="email" data-i18n="f.email"></label><input id="email" name="email" type="email" autocomplete="email" required></div>
+    <div class="row">
+      <div class="field"><label for="faculty" data-i18n="f.faculty"></label>
+        <select id="faculty" name="faculty" required><option value="" data-i18n="f.select"></option><option>FCIM</option><option>FET</option><option>FEIE</option><option>FIMIT</option><option value="Altă facultate" data-i18n="f.other"></option></select></div>
+      <div class="field"><label for="group" data-i18n="f.group"></label><input id="group" name="group" placeholder="TI-231" required></div>
+    </div>
+    <div class="row">
+      <div class="field"><label for="year" data-i18n="f.year"></label>
+        <select id="year" name="year" required><option value="" data-i18n="f.select"></option><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="Master" data-i18n="f.master"></option></select></div>
+      <div class="field"><label for="lang" data-i18n="f.lang"></label>
+        <select id="lang" name="lang"><option value="ro">Română</option><option value="en">English</option><option value="ru">Русский</option></select></div>
+    </div>
+    <div class="field"><label for="github" data-i18n="f.github"></label><input id="github" name="github" autocomplete="off" autocapitalize="none"></div>
+    <div class="field check"><input id="consent" name="consent" type="checkbox" required><label for="consent" data-i18n="f.consent"></label></div>
+    <p id="form-msg" class="msg" role="alert" hidden></p>
+    <button class="btn" type="submit" id="submit" data-i18n="f.submit">Trimite înscrierea</button>
+  </form>
+  </div>
+  <div id="success" class="ok" hidden tabindex="-1">
+    <h3 data-i18n="ok.h"></h3>
+    <div class="token-row"><output id="token" class="token mono"></output><button class="btn btn-ghost" type="button" id="copy" data-i18n="ok.copy">Copiază</button></div>
+    <p data-i18n="ok.p"></p>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap foot">
+  <img src="assets/favicon.svg" alt="" width="20" height="20">
+  <span data-i18n="foot.p">Micro Lab · Tekwill · Chișinău</span>
+  <span class="mono tags2">#INOVEAZĂ #CREEAZĂ #INSPIRĂ</span>
+  <span class="mono">2027</span>
+</div></footer>
+</body>
+</html>

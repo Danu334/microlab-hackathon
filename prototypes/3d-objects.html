@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pick the traveling 3D object</title>
+<style>
+  :root{--bg:#141414;--panel:#1c1c1c;--line:#2e2e2e;--text:#f4f4f4;--muted:#b0b0b0;--red:#E8473F;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.45}
+  header{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between;max-width:1280px;margin:0 auto;padding:36px 24px 20px}
+  h1{margin:0 0 6px;font-size:clamp(24px,3.4vw,36px);letter-spacing:-.02em}
+  header p{margin:0;color:var(--muted);font-size:15px}
+  .btn{font:600 13px var(--mono);letter-spacing:.04em;text-transform:uppercase;color:var(--text);background:transparent;border:1px solid var(--line);
+    padding:9px 16px;border-radius:6px;cursor:pointer;transition:border-color .15s,background .15s}
+  .btn:hover{border-color:var(--red)}
+  .btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+  .btn.primary:hover{background:#f05a52}
+  .btn:focus-visible,input[type=range]:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+  main{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:1280px;margin:0 auto;padding:0 24px 48px}
+  @media(max-width:800px){main{grid-template-columns:1fr}}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .stage{position:relative;aspect-ratio:4/3;background:var(--bg);border-bottom:1px solid var(--line);overflow:hidden}
+  .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+  .stage canvas:active{cursor:grabbing}
+  .labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+  .lbl{position:absolute;left:0;top:0;opacity:0;display:none;will-change:transform,opacity}
+  .lbl i{position:absolute;left:-3px;top:-3px;width:6px;height:6px;border-radius:50%;background:var(--red);box-shadow:0 0 0 3px rgba(232,71,63,.25)}
+  .lbl b{position:absolute;left:0;top:0;width:24px;height:1px;background:var(--red);transform-origin:0 0;transform:rotate(-35deg)}
+  .lbl span{position:absolute;left:22px;top:-27px;white-space:nowrap;font:11px var(--mono);color:var(--text);background:rgba(20,20,20,.85);
+    border:1px solid var(--line);border-left:2px solid var(--red);padding:2px 7px;border-radius:3px}
+  .lbl.flip b{transform:rotate(-145deg)}
+  .lbl.flip span{left:auto;right:22px}
+  .tag{position:absolute;left:12px;top:10px;font:11px var(--mono);color:var(--muted);letter-spacing:.08em;pointer-events:none}
+  .meta{padding:16px 18px 18px}
+  .meta h2{margin:0 0 4px;font-size:18px}
+  .meta p{margin:0 0 14px;color:var(--muted);font-size:14px}
+  .ctl{display:flex;align-items:center;gap:12px}
+  .ctl label{font:12px var(--mono);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .ctl output{font:12px var(--mono);color:var(--text);width:34px;text-align:right}
+  input[type=range]{flex:1;accent-color:var(--red);min-width:0}
+  .ctl .btn{padding:7px 14px}
+  footer{max-width:1280px;margin:0 auto;padding:0 24px 40px;color:var(--muted);font:12px var(--mono)}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.170.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Pick the traveling 3D object</h1>
+    <p>Drag to rotate, scroll to zoom. Use the slider or Play to explode each object; labels appear past 60%.</p>
+  </div>
+  <button class="btn primary" id="all" type="button">Explode all</button>
+</header>
+<main id="grid"></main>
+<footer>Micro Lab IoT Hackathon · Tekwill × UTM · prototype</footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+/* ---------- helpers ---------- */
+const RED = '#E8473F';
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const easeInOutCubic = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, metalness: 0, ...o });
+const B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const RB = (w, h, d, r = 0.05, s = 3) => new RoundedBoxGeometry(w, h, d, s, r);
+const C = (rt, rb, h, s = 28) => new THREE.CylinderGeometry(rt, rb, h, s);
+
+function mesh(geo, mat, pos, parent, rot) {
+  const m = new THREE.Mesh(geo, mat);
+  m.castShadow = true; m.receiveShadow = true;
+  if (pos) m.position.set(...pos);
+  if (rot) m.rotation.set(...rot);
+  if (parent) parent.add(m);
+  return m;
+}
+
+// Build context: root group + parts registry. part() returns a Group placed at its assembled position.
+function ctx() {
+  const root = new THREE.Group();
+  const parts = [];
+  const part = (pos, offset, label, spin) => {
+    const g = new THREE.Group();
+    g.position.set(...pos);
+    root.add(g);
+    parts.push({ mesh: g, offset: new THREE.Vector3(...offset), label, spin });
+    return g;
+  };
+  return { root, parts, part };
+}
+
+const GOLD = () => std('#d4a73a', { metalness: 1, roughness: 0.3 });
+const SILVER = () => std('#c9ccd0', { metalness: 1, roughness: 0.3 });
+
+/* ---------- 1. IoT sensor node ---------- */
+function buildSensor() {
+  const { root, parts, part } = ctx();
+
+  // Enclosure bottom shell (stays)
+  const shellM = std('#3b3d40', { roughness: 0.85 });
+  const dark = std('#0f0f10', { roughness: 0.9 });
+  const shell = part([0, 0, 0], [0, 0, 0], { text: 'Enclosure', at: [-1.95, 0.6, 1.5] });
+  mesh(RB(4, 0.2, 3, 0.08), shellM, [0, 0.1, 0], shell);
+  mesh(RB(4, 1.2, 0.16, 0.07), shellM, [0, 0.6, 1.42], shell);
+  mesh(RB(4, 1.2, 0.16, 0.07), shellM, [0, 0.6, -1.42], shell);
+  mesh(RB(0.16, 1.2, 2.7, 0.07), shellM, [-1.92, 0.6, 0], shell);
+  mesh(RB(0.16, 1.2, 2.7, 0.07), shellM, [1.92, 0.6, 0], shell);
+  for (let i = 0; i < 5; i++) mesh(B(0.5, 0.05, 0.02), dark, [-0.8 + i * 0.4, 0.55, 1.51], shell); // vent slots
+  const standM = std('#8a8d92', { metalness: 0.8, roughness: 0.4 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1])
+    mesh(C(0.1, 0.1, 0.38, 16), standM, [sx * 1.35, 0.39, sz * 0.85], shell);
+
+  // Translucent smoky lid
+  const lid = part([0, 1.45, 0], [0, 1.9, 0]);
+  const lidM = new THREE.MeshPhysicalMaterial({ color: '#2a2a2c', transmission: 0.88, roughness: 0.28, thickness: 0.6, ior: 1.4,
+    attenuationColor: new THREE.Color('#1b1b1d'), attenuationDistance: 1.6, metalness: 0 });
+  mesh(RB(4.1, 0.5, 3.1, 0.16, 4), lidM, [0, 0, 0], lid);
+  const logoM = std(RED, { roughness: 0.4 });
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++)
+    mesh(B(0.12, 0.012, 0.12), logoM, [-1.5 + i * 0.17, 0.255, 1.1 + j * 0.17 - 0.17 - 0.6], lid);
+
+  // PCB with ESP32 module
+  const pcb = part([0, 0.62, 0], [0, 0.9, 0], { text: 'ESP32 · Wi-Fi/MQTT', at: [-0.7, 0.2, 0] });
+  mesh(B(3.2, 0.08, 2.2), std('#0d3b24', { roughness: 0.5 }), [0, 0, 0], pcb);
+  const mod = new THREE.Group(); mod.position.set(-0.7, 0.065, 0); pcb.add(mod);
+  mesh(B(1.3, 0.05, 1.0), std('#161616'), [0, 0, 0], mod);
+  mesh(B(0.75, 0.13, 0.65), SILVER(), [-0.2, 0.09, 0], mod);
+  mesh(B(0.5, 0.006, 0.2), std('#8b8e92', { metalness: 1, roughness: 0.5 }), [-0.2, 0.158, 0], mod);
+  const gold = GOLD();
+  for (let i = 0; i < 6; i++) { // zigzag antenna trace
+    mesh(B(0.03, 0.02, 0.4), gold, [0.2 + i * 0.1, 0.035, 0], mod);
+    if (i < 5) mesh(B(0.1, 0.02, 0.03), gold, [0.25 + i * 0.1, 0.035, i % 2 ? -0.2 : 0.2], mod);
+  }
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) mesh(B(0.08, 0.02, 0.05), gold, [-0.5 + i * 0.16, 0.035, s * 0.5], mod);
+  const smd = std('#1a1a1a');
+  [[0.3, -0.75], [0.5, -0.75], [0.7, -0.75], [0.35, 0.8], [0.55, 0.8], [1.2, -0.3], [1.2, 0.2], [-0.2, 0.9]]
+    .forEach(([x, z]) => mesh(B(0.1, 0.04, 0.05), smd, [x, 0.06, z], pcb));
+  mesh(B(0.3, 0.08, 0.25), dark, [0.3, 0.06, -0.7], pcb);
+  mesh(B(0.3, 0.2, 0.5), std('#e8e8e0', { roughness: 0.5 }), [1.0, 0.14, -0.85], pcb);
+
+  // Status LED
+  const led = part([1.2, 0.76, 0.75], [0, 1.25, 0], { text: 'Status LED', at: [0, 0.1, 0] });
+  mesh(B(0.2, 0.1, 0.14), std('#5a0d0a', { emissive: '#ff2a1f', emissiveIntensity: 2.6 }), [0, 0, 0], led);
+
+  // Temperature / humidity sensor (DHT22 style)
+  const sens = part([1.15, 1.01, -0.1], [2.6, 0.6, 0.8], { text: 'Sensor', at: [0, 0.45, 0] });
+  mesh(B(0.6, 0.7, 0.38), std('#f1f1ec', { roughness: 0.5 }), [0, 0, 0], sens);
+  for (let i = 0; i < 6; i++) mesh(B(0.48, 0.035, 0.012), std('#2a2a2a'), [0, -0.27 + i * 0.1, 0.19], sens);
+  for (let i = 0; i < 4; i++) mesh(B(0.03, 0.2, 0.02), gold, [-0.2 + i * 0.13, -0.45, 0], sens);
+
+  // 18650 battery
+  const bat = part([0, 0.38, 0], [0, 0, 2.9], { text: 'Power', at: [0.4, 0.2, 0] });
+  mesh(C(0.18, 0.18, 1.6, 28), std(RED, { roughness: 0.35 }), [0, 0, 0], bat, [0, 0, Math.PI / 2]);
+  mesh(C(0.185, 0.185, 0.08, 28), dark, [0.5, 0, 0], bat, [0, 0, Math.PI / 2]);
+  mesh(C(0.1, 0.1, 0.06, 20), SILVER(), [0.83, 0, 0], bat, [0, 0, Math.PI / 2]);
+  mesh(C(0.15, 0.15, 0.04, 20), SILVER(), [-0.82, 0, 0], bat, [0, 0, Math.PI / 2]);
+  mesh(B(1.9, 0.05, 0.5), dark, [0, -0.2, 0], bat);
+
+  // Stubby antenna
+  const ant = part([1.4, 1.7, -0.95], [0, 3.2, 0], { text: 'Antenna', at: [0, 0.9, 0] });
+  const rubber = std('#111214', { roughness: 0.7 });
+  mesh(C(0.16, 0.16, 0.1, 6), std('#8a8d92', { metalness: 1, roughness: 0.4 }), [0, 0.05, 0], ant);
+  mesh(C(0.1, 0.1, 0.1, 24), rubber, [0, 0.15, 0], ant);
+  mesh(C(0.07, 0.07, 0.8, 24), rubber, [0, 0.55, 0], ant);
+  mesh(new THREE.SphereGeometry(0.07, 16, 12), rubber, [0, 0.95, 0], ant);
+
+  return { group: root, parts, cam: { pos: [8, 6, 10], target: [0, 1.8, 0], shadowR: 3.4 } };
+}
+
+/* ---------- 2. ESP32 dev board ---------- */
+function buildDevBoard() {
+  const { root, parts, part } = ctx();
+  const gold = GOLD(), dark = std('#0d0d0e', { roughness: 0.8 });
+
+  const board = part([0, 1, 0], [0, 0, 0]);
+  mesh(B(5.2, 0.1, 2.8), std('#10161d', { roughness: 0.45 }), [0, 0, 0], board);
+  for (const [x, z] of [[-2.4, -1.2], [-2.4, 1.2], [2.4, -1.2], [2.4, 1.2]]) // mounting holes (copper rings)
+    mesh(new THREE.TorusGeometry(0.1, 0.03, 8, 20), gold, [x, 0.052, z], board, [Math.PI / 2, 0, 0]);
+  mesh(B(0.35, 0.07, 0.35), dark, [-1.75, 0.08, 0], board); // USB-UART bridge
+  mesh(B(0.2, 0.08, 0.3), dark, [-1.75, 0.08, 0.9], board); // regulator
+  mesh(B(0.12, 0.05, 0.08), std('#444'), [-1.3, 0.07, 0.15], board);
+  const smd = std('#2a2622');
+  [[-0.9, -0.9], [-0.7, -0.9], [-0.5, -0.9], [-0.9, 0.9], [-0.7, 0.9], [-0.15, 0.4], [-0.15, -0.4], [-1.45, -0.3], [-1.45, 0.45], [0.05, -0.9], [0.05, 0.9], [-1.0, 0.0]]
+    .forEach(([x, z], i) => mesh(B(0.12, 0.045, 0.07), i % 3 === 0 ? std('#6b5a3a', { metalness: 0.4 }) : smd, [x, 0.07, z], board, [0, i % 2 ? Math.PI / 2 : 0, 0]));
+  mesh(B(0.2, 0.1, 0.14), std('#5a0d0a', { emissive: '#ff2a1f', emissiveIntensity: 2.6 }), [-0.55, 0.075, 0], board); // power LED
+
+  // Module (below shield)
+  const mod = part([1.4, 1.08, 0], [0, 0.9, 0], { text: 'ESP32-WROOM', at: [0.65, 0.05, 0.7] });
+  mesh(B(2.0, 0.06, 1.5), std('#1c1c1e', { roughness: 0.5 }), [0, 0, 0], mod);
+  for (let i = 0; i < 8; i++) for (const s of [-1, 1]) mesh(B(0.1, 0.02, 0.05), gold, [-0.85 + i * 0.23, 0.0, s * 0.75], mod);
+  for (let i = 0; i < 6; i++) { // zigzag PCB antenna
+    mesh(B(0.04, 0.02, 0.9), gold, [0.4 + i * 0.1, 0.035, 0], mod);
+    if (i < 5) mesh(B(0.1, 0.02, 0.04), gold, [0.45 + i * 0.1, 0.035, i % 2 ? -0.45 : 0.45], mod);
+  }
+
+  // Shield can
+  const shield = part([1.05, 1.2, 0], [0, 1.9, 0], { text: 'Shield', at: [0, 0.1, 0] });
+  mesh(B(1.3, 0.16, 1.2), SILVER(), [0, 0, 0], shield);
+  mesh(B(0.8, 0.006, 0.35), std('#8b8e92', { metalness: 1, roughness: 0.5 }), [0, 0.083, 0], shield);
+
+  // GPIO headers
+  const head = part([0, 1.18, 0], [0, -0.55, 0], { text: 'GPIO headers', at: [-1.3, 0.35, 1.2] });
+  const pinG = B(0.06, 0.9, 0.06), pinM = gold;
+  for (const z of [-1.2, 1.2]) {
+    mesh(B(4.6, 0.26, 0.25), dark, [0, 0, z], head);
+    const inst = new THREE.InstancedMesh(pinG, pinM, 19);
+    inst.castShadow = true;
+    const m4 = new THREE.Matrix4();
+    for (let i = 0; i < 19; i++) { m4.setPosition(-2.16 + i * 0.24, 0, z); inst.setMatrixAt(i, m4); }
+    head.add(inst);
+  }
+
+  // USB-C
+  const usb = part([-2.45, 1.22, 0], [-1.4, 0, 0], { text: 'USB-C', at: [-0.2, 0.25, 0] });
+  mesh(RB(0.9, 0.34, 0.78, 0.12), SILVER(), [0, 0, 0], usb);
+  mesh(RB(0.04, 0.14, 0.5, 0.04), dark, [-0.44, 0, 0], usb);
+  mesh(B(0.3, 0.04, 0.3), std('#3a3a3c'), [0.6, -0.15, 0], usb);
+
+  // Buttons
+  const btn = part([-1.1, 1.05, 0], [0, 0.75, 0], { text: 'BOOT/EN', at: [0, 0.3, 0.6] });
+  [[-0.6, '#e8e8e8'], [0.6, RED]].forEach(([z, c]) => {
+    mesh(B(0.4, 0.16, 0.4), std('#222224'), [0, 0.08, z], btn);
+    mesh(C(0.13, 0.13, 0.12, 20), std(c, { roughness: 0.5 }), [0, 0.21, z], btn);
+    for (const sz of [-1, 1]) mesh(B(0.45, 0.02, 0.05), SILVER(), [0, 0.02, z + sz * 0.15], btn);
+  });
+
+  return { group: root, parts, cam: { pos: [5.5, 5, 8.5], target: [-0.6, 1.5, 0], shadowR: 3.6 } };
+}
+
+/* ---------- 3. Brand cube -> device ---------- */
+function buildCube() {
+  const { root, parts } = ctx();
+  const redM = std(RED, { roughness: 0.38, metalness: 0.05 });
+  const darkM = std('#232323', { roughness: 0.4, metalness: 0.5 });
+  const geo = RB(0.86, 0.86, 0.86, 0.08, 3);
+  const darkSet = new Set(['-1,1,1', '1,0,-1', '0,-1,1', '1,1,0']);
+  const labels = { '1,0,0': { text: 'Sense', at: [0.45, 0, 0] }, '0,1,0': { text: 'Connect', at: [0, 0.45, 0] }, '0,0,1': { text: 'Create', at: [0, 0, 0.45] } };
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647 - 0.5;
+  const CY = 2.7;
+  for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) for (let z = -1; z <= 1; z++) {
+    if (!x && !y && !z) continue;
+    const key = `${x},${y},${z}`;
+    const m = mesh(geo, darkSet.has(key) ? darkM : redM, [x, CY + y, z], root);
+    parts.push({ mesh: m, offset: new THREE.Vector3(x * 2.0, y * 1.2, z * 2.0),
+      spin: new THREE.Vector3(rnd() * 1.6, rnd() * 1.6, rnd() * 1.6), label: labels[key] });
+  }
+  // glowing core
+  const core = new THREE.Group(); core.position.set(0, CY, 0); root.add(core);
+  parts.push({ mesh: core, offset: new THREE.Vector3(0, 0, 0), label: { text: 'micro lab', at: [0, 0.55, 0] } });
+  const coreM = std('#5a1410', { emissive: '#ff5a4d', emissiveIntensity: 2.2, roughness: 0.3 });
+  mesh(new THREE.SphereGeometry(0.3, 32, 24), coreM, [0, 0, 0], core);
+  mesh(B(0.62, 0.07, 0.62), std('#101010', { roughness: 0.4, metalness: 0.6 }), [0, 0, 0], core);
+  mesh(new THREE.TorusGeometry(0.44, 0.02, 8, 48), std('#fff', { emissive: '#ffb0a8', emissiveIntensity: 1.5 }), [0, 0, 0], core, [Math.PI / 2, 0, 0]);
+  const g = document.createElement('canvas'); g.width = g.height = 128;
+  const gx = g.getContext('2d'), gr = gx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,110,95,.9)'); gr.addColorStop(1, 'rgba(255,110,95,0)');
+  gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(g), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  halo.scale.set(1.8, 1.8, 1); core.add(halo);
+  return { group: root, parts, cam: { pos: [7.5, 5.5, 9.5], target: [0, 2.7, 0], shadowR: 3.2 },
+    tick: t => { coreM.emissiveIntensity = 2 + 0.6 * Math.sin(t * 0.002); halo.material.opacity = 0.75 + 0.25 * Math.sin(t * 0.002); } };
+}
+
+/* ---------- 4. Mini rover ---------- */
+function buildRover() {
+  const { root, parts, part } = ctx();
+  const gold = GOLD(), dark = std('#0d0d0e', { roughness: 0.8 });
+
+  const chassis = part([0, 0.95, 0], [0, 0, 0], { text: 'Chassis', at: [-1.6, 0.1, 1.2] });
+  mesh(RB(4, 0.2, 2.4, 0.06), std('#2b2d31', { roughness: 0.55, metalness: 0.3 }), [0, 0, 0], chassis);
+  for (const z of [-0.85, 0.85]) mesh(B(3.9, 0.015, 0.16), std(RED, { roughness: 0.4 }), [0, 0.108, z], chassis);
+  for (const sx of [-0.8, 0.8]) for (const sz of [-0.4, 0.4]) mesh(C(0.06, 0.06, 0.2, 12), SILVER(), [sx, 0.2, sz], chassis);
+  for (let i = 0; i < 4; i++) mesh(C(0.07, 0.07, 0.22, 16), dark, [-1.5 + i * 1.0, 0, 0], chassis, [Math.PI / 2, 0, 0]); // cable slots
+
+  // Motors (per side)
+  for (const s of [-1, 1]) {
+    const m = part([0, 0.6, s * 1.0], [0, 0, s * 0.55], s === 1 ? { text: 'Motors', at: [1.3, 0.25, 0.3] } : undefined);
+    for (const x of [-1.3, 1.3]) {
+      mesh(C(0.24, 0.24, 0.6, 24), std('#b8bcc2', { metalness: 1, roughness: 0.35 }), [x, 0, 0], m, [Math.PI / 2, 0, 0]);
+      mesh(B(0.6, 0.45, 0.3), std('#e5b82e', { roughness: 0.5 }), [x, 0, -s * 0.18], m);
+      mesh(C(0.05, 0.05, 0.5, 12), SILVER(), [x, 0, s * 0.45], m, [Math.PI / 2, 0, 0]);
+    }
+  }
+
+  // Wheels
+  const tyreM = std('#151515', { roughness: 0.95 }), hubM = SILVER();
+  const tyreG = C(0.6, 0.6, 0.4, 36), torG = new THREE.TorusGeometry(0.6, 0.04, 8, 36), hubG = C(0.34, 0.34, 0.44, 28);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const w = part([sx * 1.3, 0.6, sz * 1.5], [0, 0, sz * 1.4]);
+    mesh(tyreG, tyreM, [0, 0, 0], w, [Math.PI / 2, 0, 0]);
+    for (const e of [-1, 1]) mesh(torG, tyreM, [0, 0, e * 0.2], w);
+    mesh(hubG, hubM, [0, 0, 0], w, [Math.PI / 2, 0, 0]);
+    mesh(C(0.12, 0.12, 0.06, 20), std(RED, { roughness: 0.4 }), [0, 0, sz * 0.23], w, [Math.PI / 2, 0, 0]);
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + Math.PI / 4;
+      mesh(C(0.03, 0.03, 0.05, 8), dark, [Math.cos(a) * 0.23, Math.sin(a) * 0.23, sz * 0.225], w, [Math.PI / 2, 0, 0]);
+    }
+  }
+
+  // Controller board
+  const ctl = part([0, 1.28, 0], [0, 1.8, 0], { text: 'Controller', at: [0.5, 0.3, 0.5] });
+  mesh(B(2, 0.07, 1.05), std('#10161d', { roughness: 0.45 }), [0, 0, 0], ctl);
+  mesh(B(0.7, 0.1, 0.5), SILVER(), [0.3, 0.085, 0], ctl);
+  for (const z of [-0.45, 0.45]) {
+    mesh(B(1.6, 0.1, 0.09), dark, [-0.05, 0.08, z], ctl);
+    for (let i = 0; i < 12; i++) mesh(B(0.03, 0.06, 0.03), gold, [-0.8 + i * 0.145, 0.15, z], ctl);
+  }
+  mesh(RB(0.3, 0.12, 0.3, 0.04), SILVER(), [-1.0, 0.08, 0], ctl);
+  mesh(B(0.14, 0.07, 0.1), std('#5a0d0a', { emissive: '#ff2a1f', emissiveIntensity: 2.6 }), [-0.5, 0.06, 0.15], ctl);
+  for (let i = 0; i < 4; i++) mesh(B(0.03, 0.02, 0.28), gold, [0.75 + i * 0.07, 0.04, 0], ctl);
+
+  // Ultrasonic sensor
+  const us = part([2.1, 1.2, 0], [1.8, 0, 0], { text: 'Ultrasonic', at: [0.3, 0.45, 0.6] });
+  mesh(RB(0.16, 0.7, 2.0, 0.04), std('#10161d', { roughness: 0.45 }), [0, 0, 0], us);
+  for (const z of [-0.6, 0.6]) {
+    mesh(C(0.4, 0.4, 0.36, 36), std('#aeb2b8', { metalness: 1, roughness: 0.35 }), [0.26, 0.05, z], us, [0, 0, Math.PI / 2]);
+    mesh(C(0.3, 0.3, 0.04, 32), std('#101010', { roughness: 0.6 }), [0.45, 0.05, z], us, [0, 0, Math.PI / 2]);
+    mesh(new THREE.TorusGeometry(0.32, 0.02, 8, 32), SILVER(), [0.47, 0.05, z], us, [0, Math.PI / 2, 0]);
+  }
+  mesh(B(0.04, 0.12, 0.3), gold, [-0.1, -0.2, 0], us);
+
+  // Battery pack
+  const bat = part([0, 0.62, 0], [-2.4, -0.3, 0], { text: 'Power', at: [0, 0.25, 0.4] });
+  mesh(RB(2.0, 0.4, 0.8, 0.05), std('#1c1c1c', { roughness: 0.7 }), [0, 0, 0], bat);
+  mesh(B(2.0, 0.02, 0.15), std(RED, { roughness: 0.4 }), [0, 0.205, 0], bat);
+  mesh(C(0.025, 0.025, 0.5, 8), std('#c0302a'), [1.1, 0.1, 0], bat, [0, 0, Math.PI / 2]);
+  mesh(C(0.025, 0.025, 0.5, 8), dark, [1.1, 0.0, 0.1], bat, [0, 0, Math.PI / 2]);
+
+  // Antenna
+  const ant = part([-1.7, 1.05, 0.85], [0, 1.6, 0]);
+  const rubber = std('#111214', { roughness: 0.7 });
+  mesh(C(0.12, 0.12, 0.14, 20), SILVER(), [0, 0.07, 0], ant);
+  mesh(C(0.035, 0.035, 1.3, 12), rubber, [0, 0.75, 0], ant);
+  mesh(new THREE.SphereGeometry(0.06, 14, 10), std(RED, { roughness: 0.4 }), [0, 1.42, 0], ant);
+
+  return { group: root, parts, cam: { pos: [8, 5.5, 9], target: [-0.2, 1.3, 0], shadowR: 3.6 } };
+}
+
+/* ---------- shared viewer ---------- */
+const viewers = [];
+
+function createViewer(card, buildFn) {
+  const stage = card.querySelector('.stage'), canvas = card.querySelector('canvas'), layer = card.querySelector('.labels');
+  const slider = card.querySelector('input[type=range]'), out = card.querySelector('output'), playBtn = card.querySelector('.play');
+
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setClearColor(0x141414, 1);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+  const scene = new THREE.Scene();
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.7;
+
+  const obj = buildFn();
+  scene.add(obj.group);
+
+  const key = new THREE.DirectionalLight(0xffffff, 1.7);
+  key.position.set(5, 10, 6);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024, 1024);
+  Object.assign(key.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 1, far: 30 });
+  key.shadow.radius = 4; key.shadow.bias = -0.0005;
+  scene.add(key);
+
+  // ground: soft shadow catcher + contact disc
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.ShadowMaterial({ opacity: 0.45 }));
+  ground.rotation.x = -Math.PI / 2; ground.position.y = -0.002; ground.receiveShadow = true; scene.add(ground);
+  const dc = document.createElement('canvas'); dc.width = dc.height = 128;
+  const dx = dc.getContext('2d'), dg = dx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  dg.addColorStop(0, 'rgba(0,0,0,.65)'); dg.addColorStop(1, 'rgba(0,0,0,0)');
+  dx.fillStyle = dg; dx.fillRect(0, 0, 128, 128);
+  const R = obj.cam.shadowR || 3.5;
+  const disc = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2),
+    new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dc), transparent: true, depthWrite: false }));
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.002; scene.add(disc);
+
+  const camera = new THREE.PerspectiveCamera(35, 4 / 3, 0.1, 100);
+  camera.position.set(...obj.cam.pos);
+  const target = new THREE.Vector3(...obj.cam.target);
+  const dist = camera.position.distanceTo(target);
+  const controls = new OrbitControls(camera, canvas);
+  controls.target.copy(target);
+  controls.enableDamping = true; controls.dampingFactor = 0.08;
+  controls.enablePan = false;
+  controls.minDistance = dist * 0.55; controls.maxDistance = dist * 1.5;
+  controls.maxPolarAngle = Math.PI / 2 - 0.04;
+  controls.autoRotate = !reduceMotion; controls.autoRotateSpeed = 1.2;
+  let resumeTimer = 0;
+  controls.addEventListener('start', () => { controls.autoRotate = false; clearTimeout(resumeTimer); });
+  controls.addEventListener('end', () => { clearTimeout(resumeTimer); resumeTimer = setTimeout(() => { controls.autoRotate = !reduceMotion; }, 3000); });
+  controls.update();
+
+  // parts + labels
+  const parts = obj.parts;
+  for (const p of parts) {
+    p.base = p.mesh.position.clone();
+    if (p.label) {
+      const el = document.createElement('div');
+      el.className = 'lbl';
+      el.innerHTML = '<b></b><i></i><span></span>';
+      el.querySelector('span').textContent = p.label.text;
+      layer.appendChild(el);
+      p.el = el; p.at = new THREE.Vector3(...p.label.at);
+    }
+  }
+
+  let t = 0, anim = null;
+  const v = { visible: false, get t() { return t; } };
+
+  function apply() {
+    const e = easeInOutCubic(t);
+    for (const p of parts) {
+      p.mesh.position.copy(p.base).addScaledVector(p.offset, e);
+      if (p.spin) p.mesh.rotation.set(p.spin.x * e, p.spin.y * e, p.spin.z * e);
+    }
+  }
+  function setT(val) {
+    t = clamp(val); slider.value = t; out.textContent = t.toFixed(2); apply();
+  }
+  const tmp = new THREE.Vector3();
+  function updateLabels() {
+    const w = stage.clientWidth, h = stage.clientHeight, show = t > 0.6, a = clamp((t - 0.6) / 0.3);
+    for (const p of parts) {
+      if (!p.el) continue;
+      if (!show) { p.el.style.display = 'none'; continue; }
+      tmp.copy(p.at); p.mesh.localToWorld(tmp); tmp.project(camera);
+      if (tmp.z > 1) { p.el.style.display = 'none'; continue; }
+      const x = (tmp.x * 0.5 + 0.5) * w, y = (-tmp.y * 0.5 + 0.5) * h;
+      p.el.style.display = 'block';
+      p.el.style.opacity = a;
+      p.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+      p.el.classList.toggle('flip', x > w * 0.68);
+    }
+  }
+  function resize() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(stage); resize();
+
+  v.frame = now => {
+    if (anim) {
+      const u = (now - anim.start) / anim.dur;
+      if (u >= 1) { setT(anim.fn(1)); anim = null; } else setT(anim.fn(u));
+    }
+    controls.update();
+    if (obj.tick) obj.tick(now);
+    renderer.render(scene, camera);
+    updateLabels();
+  };
+  v.animateTo = (to, dur = 2200) => { const from = t; anim = { start: performance.now(), dur, fn: u => from + (to - from) * u }; };
+  v.play = () => {
+    // 0 -> 1 (2.25s), hold 1.5s, 1 -> 0 (2.25s); t is linear, eased in apply()
+    const up = 2.25 / 6, hold = 3.75 / 6;
+    anim = { start: performance.now(), dur: 6000, fn: u => u < up ? u / up : u < hold ? 1 : 1 - (u - hold) / (1 - hold) };
+  };
+  slider.addEventListener('input', () => { anim = null; setT(parseFloat(slider.value)); });
+  playBtn.addEventListener('click', v.play);
+  new IntersectionObserver(es => { for (const e of es) v.visible = e.isIntersecting; }, { threshold: 0.01 }).observe(stage);
+  setT(0);
+  viewers.push(v);
+  return v;
+}
+
+/* ---------- page ---------- */
+const OBJECTS = [
+  { name: 'IoT sensor node', desc: 'Smoky-lid enclosure with ESP32, DHT-style sensor, 18650 cell and status LED.', build: buildSensor },
+  { name: 'ESP32 dev board', desc: 'The board students actually hold: shield can, GPIO headers, USB-C and buttons.', build: buildDevBoard },
+  { name: 'Brand cube → device', desc: 'The 3×3×3 micro lab cube bursts open to reveal a glowing connected core.', build: buildCube },
+  { name: 'Mini rover', desc: 'Four-wheel rover with controller, ultrasonic eyes, motors and battery pack.', build: buildRover },
+];
+const grid = document.getElementById('grid');
+OBJECTS.forEach((o, i) => {
+  const card = document.createElement('article');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="stage"><canvas aria-label="${o.name} 3D view"></canvas><div class="labels"></div><div class="tag">0${i + 1}</div></div>
+    <div class="meta"><h2></h2><p></p>
+      <div class="ctl"><label>Explode</label><input type="range" min="0" max="1" step="0.001" value="0" aria-label="Explode ${o.name}"><output>0.00</output>
+      <button class="btn play" type="button">Play</button></div></div>`;
+  card.querySelector('h2').textContent = o.name;
+  card.querySelector('p').textContent = o.desc;
+  grid.appendChild(card);
+  o.viewer = createViewer(card, o.build);
+});
+
+const allBtn = document.getElementById('all');
+allBtn.addEventListener('click', () => {
+  const open = viewers.reduce((s, v) => s + v.t, 0) / viewers.length > 0.5;
+  viewers.forEach(v => v.animateTo(open ? 0 : 1));
+  allBtn.textContent = open ? 'Explode all' : 'Assemble all';
+});
+
+(function loop(now) {
+  requestAnimationFrame(loop);
+  for (const v of viewers) if (v.visible) v.frame(now);
+})(performance.now());
+</script>
+</body>
+</html>
